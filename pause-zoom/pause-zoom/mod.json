@@ -1,0 +1,56 @@
+{
+	"geode": "6.0.0",
+	"gd": {
+		"win": "2.2091",
+		"mac": "2.2091"
+	},
+	"id": "gamer.pause-zoom",
+	"name": "Pause Zoom",
+	"version": "1.0.0",
+	"developer": "gamer",
+	"description": "Dê zoom na fase enquanto o jogo está pausado.",
+	"tags": ["enhancement", "interface", "offline", "utility"],
+	"settings": {
+		"zoom-sensitivity": {
+			"name": "Zoom Speed",
+			"description": "Velocidade do zoom. Valores maiores dão zoom mais rápido.",
+			"type": "float",
+			"default": 1,
+			"min": 0.1,
+			"max": 10,
+			"control": {
+				"slider": true
+			}
+		},
+		"toggle-menu": {
+			"name": "Toggle Menu",
+			"description": "Pressione para mostrar ou esconder manualmente o menu de pausa.",
+			"type": "keybind",
+			"default": "Home"
+		},
+		"auto-hide-menu": {
+			"name": "Auto Hide Menu",
+			"description": "Esconde o menu de pausa automaticamente ao dar zoom in.",
+			"type": "bool",
+			"default": true
+		},
+		"auto-show-menu": {
+			"name": "Auto Show Menu",
+			"description": "Mostra o menu de pausa de novo quando o zoom volta ao normal.",
+			"type": "bool",
+			"default": true
+		},
+		"alt-disables-zoom": {
+			"name": "Alt Disables Zoom",
+			"description": "Desativa o zoom enquanto Alt estiver pressionado.",
+			"type": "bool",
+			"default": true
+		},
+		"invert-scroll": {
+			"name": "Invert Scroll",
+			"description": "Inverte a direção do scroll (use se o zoom estiver ao contrário).",
+			"type": "bool",
+			"default": false
+		}
+	}
+}
