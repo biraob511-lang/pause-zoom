@@ -1,0 +1,12 @@
+{
+	"geode": "6.0.0",
+	"gd": {
+		"win": "2.2091"
+	},
+	"id": "gamer.ctrl-jump",
+	"name": "Ctrl Jump",
+	"version": "1.0.0",
+	"developer": "gamer",
+	"description": "Faz a tecla Ctrl funcionar como pulo nas fases.",
+	"tags": ["enhancement", "utility", "offline"]
+}
