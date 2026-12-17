@@ -23,3 +23,20 @@ jobs:
         with:
           name: pause-zoom
           path: ${{ steps.build.outputs.build-output }}
+
+  build-ctrl:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the mod
+        uses: geode-sdk/build-geode-mod@main
+        id: build
+        with:
+          path: ctrl-jump
+
+      - name: Upload the .geode file
+        uses: actions/upload-artifact@v4
+        with:
+          name: ctrl-jump
+          path: ${{ steps.build.outputs.build-output }}
