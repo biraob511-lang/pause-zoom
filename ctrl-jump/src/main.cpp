@@ -1,23 +1,134 @@
-{
-	"geode": "6.0.0",
-	"gd": { "win": "2.2091" },
-	"id": "gamer.ctrl-jump",
-	"name": "Extra Keys",
-	"version": "1.1.0",
-	"developer": "gamer",
-	"description": "Permite usar teclas que o jogo não deixa configurar (Ctrl, Shift, Alt, Caps Lock, Tab, botões do mouse...) para pular, andar, pausar, reiniciar e mais.",
-	"tags": ["enhancement", "utility", "offline"],
-	"settings": {
-		"jump-p1": { "name": "Jump P1", "description": "Pulo do jogador 1", "type": "string", "default": "Left Ctrl", "one-of": ["None","Left Ctrl","Right Ctrl","Left Shift","Right Shift","Left Alt","Right Alt","Caps Lock","Tab","Menu Key","Scroll Lock","Pause Break","Num Lock","Mouse Middle","Mouse 4","Mouse 5"] },
-		"jump-p2": { "name": "Jump P2", "description": "Pulo do jogador 2", "type": "string", "default": "None", "one-of": ["None","Left Ctrl","Right Ctrl","Left Shift","Right Shift","Left Alt","Right Alt","Caps Lock","Tab","Menu Key","Scroll Lock","Pause Break","Num Lock","Mouse Middle","Mouse 4","Mouse 5"] },
-		"left-p1": { "name": "Move Left P1", "description": "Andar para a esquerda (jogador 1, plataforma)", "type": "string", "default": "None", "one-of": ["None","Left Ctrl","Right Ctrl","Left Shift","Right Shift","Left Alt","Right Alt","Caps Lock","Tab","Menu Key","Scroll Lock","Pause Break","Num Lock","Mouse Middle","Mouse 4","Mouse 5"] },
-		"right-p1": { "name": "Move Right P1", "description": "Andar para a direita (jogador 1, plataforma)", "type": "string", "default": "None", "one-of": ["None","Left Ctrl","Right Ctrl","Left Shift","Right Shift","Left Alt","Right Alt","Caps Lock","Tab","Menu Key","Scroll Lock","Pause Break","Num Lock","Mouse Middle","Mouse 4","Mouse 5"] },
-		"left-p2": { "name": "Move Left P2", "description": "Andar para a esquerda (jogador 2, plataforma)", "type": "string", "default": "None", "one-of": ["None","Left Ctrl","Right Ctrl","Left Shift","Right Shift","Left Alt","Right Alt","Caps Lock","Tab","Menu Key","Scroll Lock","Pause Break","Num Lock","Mouse Middle","Mouse 4","Mouse 5"] },
-		"right-p2": { "name": "Move Right P2", "description": "Andar para a direita (jogador 2, plataforma)", "type": "string", "default": "None", "one-of": ["None","Left Ctrl","Right Ctrl","Left Shift","Right Shift","Left Alt","Right Alt","Caps Lock","Tab","Menu Key","Scroll Lock","Pause Break","Num Lock","Mouse Middle","Mouse 4","Mouse 5"] },
-		"pause": { "name": "Pause", "description": "Pausa a fase", "type": "string", "default": "None", "one-of": ["None","Left Ctrl","Right Ctrl","Left Shift","Right Shift","Left Alt","Right Alt","Caps Lock","Tab","Menu Key","Scroll Lock","Pause Break","Num Lock","Mouse Middle","Mouse 4","Mouse 5"] },
-		"restart": { "name": "Restart", "description": "Reinicia a fase (ou volta ao último checkpoint no modo prática)", "type": "string", "default": "None", "one-of": ["None","Left Ctrl","Right Ctrl","Left Shift","Right Shift","Left Alt","Right Alt","Caps Lock","Tab","Menu Key","Scroll Lock","Pause Break","Num Lock","Mouse Middle","Mouse 4","Mouse 5"] },
-		"practice": { "name": "Toggle Practice", "description": "Liga ou desliga o modo prática", "type": "string", "default": "None", "one-of": ["None","Left Ctrl","Right Ctrl","Left Shift","Right Shift","Left Alt","Right Alt","Caps Lock","Tab","Menu Key","Scroll Lock","Pause Break","Num Lock","Mouse Middle","Mouse 4","Mouse 5"] },
-		"place-checkpoint": { "name": "Place Checkpoint", "description": "Coloca um checkpoint no modo prática", "type": "string", "default": "None", "one-of": ["None","Left Ctrl","Right Ctrl","Left Shift","Right Shift","Left Alt","Right Alt","Caps Lock","Tab","Menu Key","Scroll Lock","Pause Break","Num Lock","Mouse Middle","Mouse 4","Mouse 5"] },
-		"remove-checkpoint": { "name": "Remove Checkpoint", "description": "Remove o último checkpoint no modo prática", "type": "string", "default": "None", "one-of": ["None","Left Ctrl","Right Ctrl","Left Shift","Right Shift","Left Alt","Right Alt","Caps Lock","Tab","Menu Key","Scroll Lock","Pause Break","Num Lock","Mouse Middle","Mouse 4","Mouse 5"] }
-	}
+#include <Geode/Geode.hpp>
+#include <Geode/modify/PlayLayer.hpp>
+#include <Windows.h>
+#include <array>
+#include <string>
+
+using namespace geode::prelude;
+
+namespace {
+    enum Action : int {
+        ACT_JUMP_P1,
+        ACT_JUMP_P2,
+        ACT_LEFT_P1,
+        ACT_RIGHT_P1,
+        ACT_LEFT_P2,
+        ACT_RIGHT_P2,
+        ACT_PAUSE,
+        ACT_RESTART,
+        ACT_PRACTICE,
+        ACT_PLACE_CHECKPOINT,
+        ACT_REMOVE_CHECKPOINT,
+        ACT_COUNT
+    };
+
+    constexpr char const* kActionIds[ACT_COUNT] = {
+        "jump-p1", "jump-p2", "left-p1", "right-p1", "left-p2", "right-p2",
+        "pause", "restart", "practice", "place-checkpoint", "remove-checkpoint"
+    };
+
+    int keyToVk(std::string const& name) {
+        if (name == "Left Ctrl") return VK_LCONTROL;
+        if (name == "Right Ctrl") return VK_RCONTROL;
+        if (name == "Left Shift") return VK_LSHIFT;
+        if (name == "Right Shift") return VK_RSHIFT;
+        if (name == "Left Alt") return VK_LMENU;
+        if (name == "Right Alt") return VK_RMENU;
+        if (name == "Caps Lock") return VK_CAPITAL;
+        if (name == "Tab") return VK_TAB;
+        if (name == "Menu Key") return VK_APPS;
+        if (name == "Scroll Lock") return VK_SCROLL;
+        if (name == "Pause Break") return VK_PAUSE;
+        if (name == "Num Lock") return VK_NUMLOCK;
+        if (name == "Mouse Middle") return VK_MBUTTON;
+        if (name == "Mouse 4") return VK_XBUTTON1;
+        if (name == "Mouse 5") return VK_XBUTTON2;
+        return 0;
+    }
+
+    bool gameFocused() {
+        HWND fg = GetForegroundWindow();
+        if (!fg) return false;
+        DWORD pid = 0;
+        GetWindowThreadProcessId(fg, &pid);
+        return pid == GetCurrentProcessId();
+    }
+
+    template <class T>
+    void tryPause(T* layer) {
+        if constexpr (requires { layer->pauseGame(false); }) {
+            layer->pauseGame(false);
+        } else if constexpr (requires { layer->pauseGame(); }) {
+            layer->pauseGame();
+        } else {
+            log::warn("pauseGame not found in this game version");
+        }
+    }
+
+    template <class T>
+    void tryCreateCheckpoint(T* layer) {
+        if constexpr (requires { layer->createCheckpoint(); }) {
+            layer->createCheckpoint();
+        } else {
+            log::warn("createCheckpoint not found in this game version");
+        }
+    }
+
+    template <class T>
+    void tryRemoveCheckpoint(T* layer) {
+        if constexpr (requires { layer->removeLastCheckpoint(); }) {
+            layer->removeLastCheckpoint();
+        } else {
+            log::warn("removeLastCheckpoint not found in this game version");
+        }
+    }
 }
+
+class $modify(ExtraKeysPlayLayer, PlayLayer) {
+    struct Fields {
+        std::array<bool, ACT_COUNT> wasDown{};
+    };
+
+    void runAction(int action, bool down) {
+        switch (action) {
+            case ACT_JUMP_P1:  this->handleButton(down, 1, true);  break;
+            case ACT_JUMP_P2:  this->handleButton(down, 1, false); break;
+            case ACT_LEFT_P1:  this->handleButton(down, 2, true);  break;
+            case ACT_RIGHT_P1: this->handleButton(down, 3, true);  break;
+            case ACT_LEFT_P2:  this->handleButton(down, 2, false); break;
+            case ACT_RIGHT_P2: this->handleButton(down, 3, false); break;
+            case ACT_PAUSE:
+                if (down) tryPause(this);
+                break;
+            case ACT_RESTART:
+                if (down) this->resetLevel();
+                break;
+            case ACT_PRACTICE:
+                if (down) this->togglePracticeMode(!this->m_isPracticeMode);
+                break;
+            case ACT_PLACE_CHECKPOINT:
+                if (down) tryCreateCheckpoint(this);
+                break;
+            case ACT_REMOVE_CHECKPOINT:
+                if (down) tryRemoveCheckpoint(this);
+                break;
+            default: break;
+        }
+    }
+
+    void postUpdate(float dt) {
+        PlayLayer::postUpdate(dt);
+
+        bool focused = gameFocused();
+        auto mod = Mod::get();
+
+        for (int i = 0; i < ACT_COUNT; ++i) {
+            int vk = keyToVk(mod->getSettingValue<std::string>(kActionIds[i]));
+            bool down = focused && vk != 0 && (GetAsyncKeyState(vk) & 0x8000) != 0;
+
+            if (down == m_fields->wasDown[i]) continue;
+            m_fields->wasDown[i] = down;
+            this->runAction(i, down);
+        }
+    }
+};
