@@ -36,6 +36,8 @@ protected:
     bool m_menuHidden = false;
 
     bool m_dragging = false;
+    bool m_lmbWasDown = false;
+    bool m_loggedUpdate = false;
     CCPoint m_lastMouse;
 
     static constexpr float kMaxZoom = 20.f;
@@ -65,20 +67,30 @@ protected:
         CCNode::onExit();
     }
 
-    // Arrastar com o botão esquerdo: só com zoom, com o menu escondido
+    // Arrastar com o botão esquerdo: só com zoom e com o menu escondido
     // (assim não atrapalha os cliques nos botões do menu de pausa).
     void update(float dt) override {
         CCNode::update(dt);
 #ifdef GEODE_IS_WINDOWS
         if (!m_target) return;
 
-        bool canPan = m_zoomed && m_menuHidden &&
-                      Mod::get()->getSettingValue<bool>("pan-with-mouse") &&
-                      gameFocused();
-        bool down = canPan && (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+        if (!m_loggedUpdate) {
+            m_loggedUpdate = true;
+            log::info("Pause Zoom: update do arrastar esta rodando");
+        }
+
+        bool focused = gameFocused();
+        bool lmb = focused && (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+        bool canPan = m_zoomed && m_menuHidden;
         CCPoint mouse = cocos::getMousePos();
 
-        if (down) {
+        // diagnóstico: avisa uma vez por clique quando o arrastar não pode começar
+        if (lmb && !m_lmbWasDown && !canPan) {
+            log::info("Pause Zoom: clique ignorado (com zoom: {}, menu escondido: {})", m_zoomed, m_menuHidden);
+        }
+        m_lmbWasDown = lmb;
+
+        if (lmb && canPan) {
             if (m_dragging) {
                 m_target->setPosition(m_target->getPosition() + (mouse - m_lastMouse));
             }
