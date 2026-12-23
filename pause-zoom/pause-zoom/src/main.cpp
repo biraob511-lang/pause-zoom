@@ -4,13 +4,29 @@
 #include <algorithm>
 #include <cmath>
 
+#ifdef GEODE_IS_WINDOWS
+#include <Windows.h>
+#endif
+
 using namespace geode::prelude;
 
 class ZoomController;
 static ZoomController* g_active = nullptr;
 
+#ifdef GEODE_IS_WINDOWS
+// GetAsyncKeyState lê o mouse do sistema inteiro,
+// então só vale quando a janela do jogo está em foco.
+static bool gameFocused() {
+    HWND fg = GetForegroundWindow();
+    if (!fg) return false;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(fg, &pid);
+    return pid == GetCurrentProcessId();
+}
+#endif
+
 // Nó invisível que fica dentro do PauseLayer. Enquanto o menu de pausa existe,
-// ele controla o zoom do PlayLayer e restaura tudo quando o menu é fechado.
+// ele controla o zoom e o arrastar do PlayLayer e restaura tudo ao fechar.
 class ZoomController : public CCNode {
 protected:
     Ref<CCNode> m_target;       // o PlayLayer (retido, então é seguro mesmo se a fase fechar)
@@ -18,6 +34,9 @@ protected:
     float m_origScale = 1.f;
     bool m_zoomed = false;
     bool m_menuHidden = false;
+
+    bool m_dragging = false;
+    CCPoint m_lastMouse;
 
     static constexpr float kMaxZoom = 20.f;
 
@@ -28,9 +47,11 @@ protected:
             m_origScale = m_target->getScale();
         }
         g_active = this;
+        this->scheduleUpdate();
     }
 
     void onExit() override {
+        this->unscheduleUpdate();
         if (m_target) {
             m_target->setScale(m_origScale);
             m_target->setPosition(m_origPos);
@@ -42,6 +63,31 @@ protected:
             g_active = nullptr;
         }
         CCNode::onExit();
+    }
+
+    // Arrastar com o botão esquerdo: só com zoom, com o menu escondido
+    // (assim não atrapalha os cliques nos botões do menu de pausa).
+    void update(float dt) override {
+        CCNode::update(dt);
+#ifdef GEODE_IS_WINDOWS
+        if (!m_target) return;
+
+        bool canPan = m_zoomed && m_menuHidden &&
+                      Mod::get()->getSettingValue<bool>("pan-with-mouse") &&
+                      gameFocused();
+        bool down = canPan && (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+        CCPoint mouse = cocos::getMousePos();
+
+        if (down) {
+            if (m_dragging) {
+                m_target->setPosition(m_target->getPosition() + (mouse - m_lastMouse));
+            }
+            m_dragging = true;
+            m_lastMouse = mouse;
+        } else {
+            m_dragging = false;
+        }
+#endif
     }
 
     void setMenuHidden(bool hidden) {
@@ -91,13 +137,15 @@ public:
         if (newScale == current) return true;
 
         if (newScale <= minScale + 0.001f) {
-            // voltou ao normal: restaura posição e escala originais
+            // voltou ao normal: restaura posição e escala originais.
+            // O menu NÃO reaparece sozinho (a não ser que a opção esteja ligada).
             m_target->setScale(m_origScale);
             m_target->setPosition(m_origPos);
-            if (m_zoomed && mod->getSettingValue<bool>("auto-show-menu")) {
+            if (m_zoomed && mod->getSettingValue<bool>("show-menu-at-min-zoom")) {
                 this->setMenuHidden(false);
             }
             m_zoomed = false;
+            m_dragging = false;
             return true;
         }
 
